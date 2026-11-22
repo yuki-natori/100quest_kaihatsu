@@ -292,6 +292,7 @@
     .cat-tab.active { background:var(--green); border-color:var(--green); color:#fff; }
     .cat-tab.active small { color:#e6f2ea; }
     .cat-tab.zero small { color:var(--green); }
+    .cat-tab.active.zero small { color:#fff; }   /* 選んだタブでも「全部クリア」が見えるように（2026-11-22） */
     .cat-tab:disabled { opacity:.45; cursor:default; }
     .reco { background:#fff6df; border:1.5px solid rgba(230,168,23,.6); border-radius:12px; padding:10px 12px; margin:0 0 10px; cursor:pointer; }
     .reco .rc-label { font-size:12px; font-weight:800; color:#b07d00; }
@@ -552,6 +553,8 @@
     @media (prefers-reduced-motion:reduce) { .tut-face { animation:none; } }
     /* パーティ名をつける行 */
     .m-name-edit { flex:1 0 100%; display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .m-name-count { flex:1 0 100%; font-size:14.5px; font-weight:700; color:var(--green); }
+    .m-name-count.over { color:#c0392b; }
     .m-name-hint { flex:1 0 100%; font-size:12px; color:var(--sub); }
     /* パーティ名の決め方の説明と、いまの名前（2026-11-04） */
     .m-name-guide { flex:1 0 100%; font-size:14px; line-height:1.65; color:var(--ink); background:#fff6df; border-radius:8px; padding:8px 10px; }
@@ -3168,12 +3171,22 @@
         + (q.named ? '<div class="m-name-now">いまの名前：<b>' + esc(q.partyName) + '</b>' + (q.partyNamedBy ? '（' + esc(q.partyNamedBy) + 'さんが入れました）' : '') + '</div>' : '')
         + '<input type="text" maxlength="' + max + '" placeholder="パーティ名（' + bodyMax + '文字まで）" />'
         + '<button type="button">決定</button>'
+        + '<div class="m-name-count"></div>'
         + '<div class="m-name-hint">最後に「' + suffixes.map(esc).join("・") + '」のどれかが自動でつくよ</div>';
       const input = wrap.querySelector("input");
       const btn = wrap.querySelector("button");
       const draft = partyNameDraft && partyNameDraft.slotId === currentGroupSlotId ? partyNameDraft.value : null;
       input.value = draft !== null ? draft : (q.named ? q.partyName : "");
-      input.addEventListener("input", () => { partyNameDraft = { slotId: currentGroupSlotId, value: input.value }; });
+      // 残りの文字数（2026-11-22）：打つたびに減り、0になったら赤。自分で「団」などを付けたときは全体の上限で数える
+      const countEl = wrap.querySelector(".m-name-count");
+      const updateCount = () => {
+        const v = input.value, hasSuffix = suffixes.some((x) => v.trim().endsWith(x));
+        const limit = hasSuffix ? max : bodyMax, left = Math.max(0, limit - v.length);
+        countEl.textContent = "パーティ名は" + limit + "文字まで（あと" + left + "文字）";
+        countEl.classList.toggle("over", left === 0);
+      };
+      updateCount();
+      input.addEventListener("input", () => { partyNameDraft = { slotId: currentGroupSlotId, value: input.value }; updateCount(); });
       btn.addEventListener("click", async () => {
         const name = input.value.trim();
         if (!name) { input.focus(); return; }
