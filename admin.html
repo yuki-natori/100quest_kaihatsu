@@ -222,7 +222,7 @@
       <h2>📄 売上の記録</h2>
       <div class="sub" style="margin-bottom:8px">ブースで受け取った参加費の記録です。<b>名前・ニックネーム・LINEのIDは入りません</b>。
         フェス後にデータを消す<b>前に</b>CSV（Excelで開けます）を保存して、確定申告などの根拠として手元に残してください。
-        「現金」の合計は、閉店後のお金の箱の中身と突き合わせに使えます。</div>
+        「現金」の合計は、閉店後のお金の箱の中身と、「リベポイント」の合計は、リーダーのリベシティのポイントの履歴と突き合わせに使えます。</div>
       <div class="row">
         <div><label>この日から（空ならすべて）</label><input type="date" id="salesFrom" /></div>
         <div><label>この日まで</label><input type="date" id="salesTo" /></div>
@@ -378,7 +378,7 @@
     <div class="card">
       <h2>💰 返金対応リスト</h2>
       <div class="sub" style="margin-bottom:10px">
-        <b>ブースで受け取ったあとに不成立</b>になった人がここに出ます。現金はその場でお返し、SquareはSquareのアプリで返金して「対応済みにする」。<br>
+        <b>ブースで受け取ったあとに不成立</b>になった人がここに出ます。現金はその場でお返し、SquareはSquareのアプリで返金、リベポイントはリーダーのアカウントから同じポイント数を送り返して「対応済みにする」。<br>
         （以下はアプリ決済を使っていたときの分）キャンセル・当日の不成立の返金は<b>自動</b>で行います。ここに出るのは、人の判断や対応が必要なものだけです。<br>
         ・<b>マッチング不成立</b>：組み直しで入れる可能性があるので自動では返金しません。返すと決めたら「Stripeで返金」<br>
         ・<b>返金に失敗</b>（PayPayでStripeの残高不足など）：残高が戻ってから「Stripeで返金」でやり直し<br>
@@ -1782,7 +1782,7 @@
     const SALES_ROW_COLS = [["no", "No."], ["date", "日付"], ["time", "枠"], ["kind", "区分"], ["base", "基本料金"], ["coupon", "クーポン"],
       ["discount", "クーポンで引いた額"], ["amount", "受け取った額"], ["method", "受け取り方"], ["paidAt", "受け取った時刻"], ["refund", "返金"], ["refundAmount", "返金額"]];
     const SALES_DAY_COLS = [["date", "日付"], ["count", "件数"], ["base", "基本料金の合計"], ["discount", "クーポンで引いた額"], ["amount", "受け取った額"],
-      ["cash", "うち現金"], ["square", "うちSquare"], ["refunded", "返金済み"], ["refundPending", "返金待ち"], ["net", "売上（受け取った額−返金）"]];
+      ["cash", "うち現金"], ["square", "うちSquare"], ["libepo", "うちリベポイント"], ["refunded", "返金済み"], ["refundPending", "返金待ち"], ["net", "売上（受け取った額−返金）"]];
     async function loadSales() {
       set("salesStatus", "読み込み中…");
       const r = await api("exportSales", { from: $("salesFrom").value, to: $("salesTo").value });
@@ -1807,12 +1807,12 @@
     $("salesView").addEventListener("click", async () => {
       const r = await loadSales(); if (!r) return;
       const yen = (n) => Number(n || 0).toLocaleString("ja-JP");
-      const money = new Set(["base", "discount", "amount", "cash", "square", "refunded", "refundPending", "net"]);
+      const money = new Set(["base", "discount", "amount", "cash", "square", "libepo", "refunded", "refundPending", "net"]);
       const tr = (o, bold) => "<tr" + (bold ? ' style="font-weight:700"' : "") + ">" + SALES_DAY_COLS.map((c) =>
         "<td" + (money.has(c[0]) ? ' style="text-align:right"' : "") + ">" + esc(money.has(c[0]) ? yen(o[c[0]]) : (c[0] === "date" && o.date !== "合計" ? fmtDate(o.date) : o[c[0]])) + "</td>").join("") + "</tr>";
       $("salesBox").innerHTML = r.rows.length ? '<table class="b-table"><tr>' + SALES_DAY_COLS.map((c) => "<th>" + esc(c[1]) + "</th>").join("") + "</tr>"
         + r.days.map((d) => tr(d)).join("") + tr(r.total, true) + "</table>"
-        + '<div class="meta" style="margin-top:6px">Squareの手数料（約3.25%）は引く前の金額です。返金待ちは、返す前提で売上から引いています。</div>' : "";
+        + '<div class="meta" style="margin-top:6px">Squareの手数料（約3.25%）は引く前の金額です。リベポイントは1ポイント＝1円で数えています。返金待ちは、返す前提で売上から引いています。</div>' : "";
     });
     $("salesCsvRows").addEventListener("click", async () => {
       const r = await loadSales(); if (!r || !r.rows.length) return;
@@ -1852,7 +1852,7 @@
             (p.amount ? '<span class="pill">' + esc(Number(p.amount).toLocaleString("ja-JP")) + '円</span>' : '') +
             (p.reason ? '<span class="pill warnp">' + esc(p.reason) + '</span>' : '') + '</div>' +
             (p.error ? '<div class="meta ng">⚠️ 返金に失敗：' + esc(p.error) + '</div>' : '') +
-            (p.booth ? '<div class="meta">💴 ブースで受け取り（' + esc(p.booth) + '）→ ' + (p.booth === "Square" ? "Squareのアプリで返金" : p.booth === "現金" ? "現金でお返し" : "ブースでお返し") + 'して「対応済みにする」</div>'
+            (p.booth ? '<div class="meta">💴 ブースで受け取り（' + esc(p.booth) + '）→ ' + (p.booth === "Square" ? "Squareのアプリで返金" : p.booth === "現金" ? "現金でお返し" : p.booth === "リベポイント" ? "リーダーのアカウントから" + Number(p.amount || 0).toLocaleString("ja-JP") + "ポイントを送り返" : "ブースでお返し") + 'して「対応済みにする」</div>'
               : !p.sessionId ? '<div class="meta">決済導入前の予約（Stripeの支払いなし）</div>' : '') +
             '<div class="meta">' + esc(p.lineUserId || "") + '</div>';
           if (p.sessionId) {
